@@ -62,7 +62,7 @@ public:
     void reset(int fd = -1)
     {
         if (fd_ != -1)
-            ::close(fd_);
+            close(fd_);
         fd_ = fd;
     }
 
@@ -92,7 +92,7 @@ int main(int argc, char *argv[])
     }
 
     // 1. Создаём TCP-сокет.
-    FileDescriptor server(::socket(AF_INET, SOCK_STREAM, 0));
+    FileDescriptor server(socket(AF_INET, SOCK_STREAM, 0));
     if (!server.valid()) {
         print_error("socket");
         return EXIT_FAILURE;
@@ -100,8 +100,8 @@ int main(int argc, char *argv[])
 
     // 2. Разрешаем повторное использование локального адреса.
     const int enable = 1;
-    if (::setsockopt(server.get(), SOL_SOCKET, SO_REUSEADDR,
-                     &enable, sizeof(enable)) == -1) {
+    if (setsockopt(server.get(), SOL_SOCKET, SO_REUSEADDR,
+                   &enable, sizeof(enable)) == -1) {
         print_error("setsockopt");
         return EXIT_FAILURE;
     }
@@ -112,14 +112,14 @@ int main(int argc, char *argv[])
     address.sin_family = AF_INET;
     address.sin_addr.s_addr = htonl(INADDR_ANY);
     address.sin_port = htons(static_cast<std::uint16_t>(port));
-    if (::bind(server.get(), reinterpret_cast<sockaddr *>(&address),
-               sizeof(address)) == -1) {
+    if (bind(server.get(), reinterpret_cast<sockaddr *>(&address),
+             sizeof(address)) == -1) {
         print_error("bind");
         return EXIT_FAILURE;
     }
 
     // 4. Переводим сокет в режим прослушивания.
-    if (::listen(server.get(), kBacklog) == -1) {
+    if (listen(server.get(), kBacklog) == -1) {
         print_error("listen");
         return EXIT_FAILURE;
     }
@@ -150,7 +150,7 @@ int main(int argc, char *argv[])
     }
 
     std::cout << "Listening on port " << port
-              << " (PID " << ::getpid() << ")" << std::endl;
+              << " (PID " << getpid() << ")" << std::endl;
 
     FileDescriptor client; // единственное удерживаемое соединение
 
@@ -168,8 +168,8 @@ int main(int argc, char *argv[])
 
         // Единственное блокирующее ожидание. На время ожидания ядро
         // атомарно ставит original_mask (сигналы разблокированы).
-        const int ready = ::pselect(max_fd + 1, &read_fds, nullptr, nullptr,
-                                    nullptr, &original_mask);
+        const int ready = pselect(max_fd + 1, &read_fds, nullptr, nullptr,
+                                  nullptr, &original_mask);
 
         if (ready == -1 && errno != EINTR) {
             print_error("pselect");
@@ -192,7 +192,7 @@ int main(int argc, char *argv[])
         if (FD_ISSET(server.get(), &read_fds)) {
             sockaddr_in peer;
             socklen_t peer_len = sizeof(peer);
-            FileDescriptor accepted(::accept(
+            FileDescriptor accepted(accept(
                 server.get(), reinterpret_cast<sockaddr *>(&peer), &peer_len));
 
             if (!accepted.valid()) {
@@ -219,7 +219,7 @@ int main(int argc, char *argv[])
         if (client.valid() && FD_ISSET(client.get(), &read_fds)) {
             std::array<char, 4096> buffer;
             const ssize_t received =
-                ::recv(client.get(), buffer.data(), buffer.size(), 0);
+                recv(client.get(), buffer.data(), buffer.size(), 0);
             if (received > 0) {
                 std::cout << "Received " << received << " bytes" << std::endl;
             } else {
